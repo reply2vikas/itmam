@@ -14,12 +14,12 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
 from itmam import __version__
 from itmam.agents import tag_barriers
-from itmam.agents.base import ai_enabled, model_name
+from itmam.agents.base import HEALTH, ai_enabled, check_model, model_name
 from itmam.agents.orchestrator import run_agents
 from itmam.domain import Actor, CommandRejected, Stage
 from itmam.domain.calendar import UAE_TZ
@@ -104,7 +104,7 @@ def case_view(box: Sandbox, c: Case) -> dict[str, Any]:
         if e.action != "stage_changed"
     ]
     pending = [
-        {"id": s.id, "codes": s.codes}
+        {"id": s.id, "codes": s.codes, "source": s.model.rpartition("/")[2]}
         for s in box.engine.suggestions.values()
         if s.case_id == c.id and s.status == "pending"
     ]
@@ -146,7 +146,10 @@ def _parse(at: str) -> Any:
 
 
 def _detail(details: dict[str, Any]) -> str:
-    keep = ("to_org", "reason", "level", "target", "outcome", "type", "codes", "channel", "tiers")
+    keep = (
+        *("to_org", "reason", "level", "target", "outcome", "type", "codes", "channel", "tiers"),
+        "model",  # which part of the Navigator spoke: navigator/gemini or navigator/rules
+    )
 
     def show(value: Any) -> str:
         if isinstance(value, dict):
@@ -183,6 +186,15 @@ def act(sid: str, fn: Any) -> dict[str, Any]:
 @app.get("/healthz")
 def healthz() -> dict[str, str]:
     return {"status": "ok", "version": __version__}
+
+
+@app.get("/api/ai-health")
+def ai_health() -> JSONResponse:
+    """200 only when Gemini has just answered a real call; 503, with the reason, otherwise. Kept
+    apart from /healthz, because the demo itself still works on rules when the model does not."""
+    report = check_model()
+    status = 200 if report["state"] == "answering" else 503
+    return JSONResponse(report, status_code=status, headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/pathways")
@@ -276,6 +288,7 @@ def patient_reply(sid: str, cid: str, body: Reply) -> dict[str, Any]:
                 "agent": "navigator+guard",
                 "source": proposal.source,
                 "summary": proposal.summary,
+                "notes": proposal.details["notes"],
                 "guard": proposal.details["guard"],
                 "applied": False,
             }
@@ -285,10 +298,12 @@ def patient_reply(sid: str, cid: str, body: Reply) -> dict[str, Any]:
                 "The Guard flagged this reply as a possible prompt injection: it was kept away "
                 "from the AI and nothing changed. A coordinator should read it."
             )
+        notes = "".join(f" {note}." for note in proposal.details["notes"])
         if not codes:
-            return "The Navigator found no barrier in that reply."
+            return f"The Navigator found no barrier in that reply.{notes}"
         box.engine.suggest_barriers(Actor.ai(), cid, codes, f"navigator/{proposal.source}")
-        return f"The Navigator suggests: {', '.join(codes)}. A coordinator must approve it."
+        found = ", ".join(codes)
+        return f"The Navigator suggests: {found}. A coordinator must approve it.{notes}"
 
     return act(sid, run)
 
@@ -369,6 +384,7 @@ def governance(sid: str) -> dict[str, Any]:
         return {
             "ai_enabled": ai_enabled(),
             "model": model_name() or "none (rules only)",
+            "ai": HEALTH.report(),
             "controls": [
                 "Agents propose; only people act, through the case engine's fifteen rules",
                 "AI-written text is never accepted as closure evidence (evidence ladder, I15)",
@@ -376,6 +392,7 @@ def governance(sid: str) -> dict[str, Any]:
                 "Guard screens patient text for prompt injection and personal data",
                 "No patient names or identifiers are sent to the model",
                 "Kill switch: ITMAM_AI=off runs every agent on rules only",
+                "When Gemini gives no answer, the reason is logged and shown beside the result",
                 "Every proposal and review is logged; the audit log is hash-chained",
             ],
             "proposals_logged": len(box.ai_log),

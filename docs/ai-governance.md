@@ -38,6 +38,7 @@ and classifies replies into a closed list of barrier codes.
 | AI text used as proof that care happened | AI-written text is never closure evidence; success closures need tier T2+ evidence (evidence ladder) | `domain/evidence.py`, `domain/engine.py` | Invariant I15; `test_ai_text_is_never_evidence`; demo mistake button |
 | Decisions on thin information | Orchestrator reports an evidence score and names missing inputs | `agents/orchestrator.py` | 2 benchmark cases |
 | Model unavailable or misbehaving | Every agent falls back to rules; `ITMAM_AI=off` is a kill switch | `agents/base.py` | `test_kill_switch_turns_the_model_off` |
+| A dead model passing for a working one | Every failed call is logged with its reason and noted beside the result; `/api/ai-health` and the panel report real calls, not settings | `agents/base.py`, `app.py` | `tests/test_model_health.py` |
 | No record of what the AI did | Every proposal and review is logged; the audit log is hash-chained | `sandbox.py`, `domain/audit.py` | Invariant checks, audit verification |
 | Unfair routing | Routing rules are explicit and visible; exclusions are listed with reasons | `agents/router.py` | 10 benchmark cases |
 
