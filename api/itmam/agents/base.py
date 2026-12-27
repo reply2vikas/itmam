@@ -20,6 +20,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models"
+DEFAULT_MODEL = "gemini-3.5-flash-lite"
 
 log = logging.getLogger("itmam.ai")
 
@@ -54,7 +55,7 @@ def _setting(name: str) -> str:
 def model_name() -> str | None:
     if not _setting("GEMINI_API_KEY") or not ai_enabled():
         return None
-    return _setting("GEMINI_MODEL") or "gemini-2.5-flash"
+    return _setting("GEMINI_MODEL") or DEFAULT_MODEL
 
 
 @dataclass(frozen=True)
@@ -141,7 +142,9 @@ def gemini(prompt: str, timeout: float = 8.0) -> Answer:
     body = json.dumps(
         {
             "contents": [{"parts": [{"text": prompt}]}],
-            "generationConfig": {"temperature": 0.2, "maxOutputTokens": 400},
+            # No temperature: newer models ignore it, and Google says later ones will refuse it.
+            # The limit is roomy because any thinking counts towards it; the guard caps the length.
+            "generationConfig": {"maxOutputTokens": 1000},
         }
     ).encode()
     request = urllib.request.Request(

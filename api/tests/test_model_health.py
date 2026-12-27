@@ -101,6 +101,15 @@ def test_an_answer_is_used(google: FakeGemini) -> None:
     assert google.calls[0]["path"] == "/models/test-model:generateContent"
 
 
+def test_the_request_suits_current_models(
+    google: FakeGemini, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("GEMINI_MODEL")
+    gemini("hello")
+    assert google.calls[0]["path"] == f"/models/{base.DEFAULT_MODEL}:generateContent"
+    assert set(google.calls[0]["body"]["generationConfig"]) == {"maxOutputTokens"}
+
+
 @pytest.mark.parametrize(
     ("code", "status", "reason"),
     [

@@ -1,6 +1,7 @@
 API := api
 PY ?= python3
 URL ?= https://itmam-85431195414.europe-west3.run.app
+MODEL ?= gemini-3.5-flash-lite
 
 .PHONY: install lint format typecheck test demo bench bench-live sim deploy check-ai proptest proptest-10k proptest-100k mutation-check check schema run docker
 
@@ -33,7 +34,7 @@ sim:                ## Itmam Twin what-if simulation; writes docs/simulation.md
 
 deploy:             ## deploy to Cloud Run (one instance keeps each visitor's sandbox), then check the AI
 	gcloud run deploy itmam --source . --region europe-west3 --allow-unauthenticated \
-		--max-instances 1 --min-instances 1 --memory 1Gi
+		--max-instances 1 --min-instances 1 --memory 1Gi --update-env-vars GEMINI_MODEL=$(MODEL)
 	$(MAKE) check-ai
 
 check-ai:           ## ask the live demo for a real Gemini call; fails, with the reason, if it gets none

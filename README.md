@@ -37,7 +37,7 @@ Working prototype, submitted on 20 November 2026.
 
 ## Try it
 
-Open the live demo at **https://itmam-85431195414.europe-west3.run.app** (synthetic data; AI assistance by Gemini 2.5 Flash-Lite, with a rules-only fallback), or run it on your own computer with `make run` and open `localhost:8080` in your browser (this address works only on the computer running it). Each
+Open the live demo at **https://itmam-85431195414.europe-west3.run.app** (synthetic data; AI assistance by Gemini 3.5 Flash-Lite, with a rules-only fallback), or run it on your own computer with `make run` and open `localhost:8080` in your browser (this address works only on the computer running it). Each
 visitor gets a private sandbox with five synthetic cases and a demo clock, and the page opens
 with a two-minute tour:
 
@@ -108,7 +108,7 @@ and the case engine still checks all fifteen rules.
 the **AI governance** button shows the controls and the session's AI log. `ITMAM_AI=off` is a
 kill switch that runs every agent on rules only.
 
-**Testing:** 133 automated tests, a 67-case agent benchmark (24 safety-critical cases;
+**Testing:** 134 automated tests, a 67-case agent benchmark (24 safety-critical cases;
 [docs/agent-benchmark.md](docs/agent-benchmark.md)), 10,000 seeded random care journeys with no
 rule broken, and 14 of 14 planted bugs caught. With `GEMINI_API_KEY` set (and optionally
 `GEMINI_MODEL`), the Navigator uses Gemini and falls back to its rules on any failure or
