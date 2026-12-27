@@ -2,8 +2,10 @@
 
 Each case builds a real engine state in a fresh sandbox, runs one agent and compares its answer
 with the expected one. Hard cases are included on purpose: urgent patients, placeholder evidence,
-insurance mismatches, Arabic replies and unsafe message drafts. Runs in rules mode unless
-`--live` is given and GEMINI_API_KEY is set.
+insurance mismatches, Arabic replies and unsafe message drafts.
+
+It runs on rules only, unless `--live` is given (or `make bench-live`), which needs GEMINI_API_KEY.
+A live report says how many calls Gemini answered, and none is written if it answered nothing.
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
 
+from itmam.agents.base import HEALTH, model_name
 from itmam.agents.chaser import chase
 from itmam.agents.guard import screen
 from itmam.agents.navigator import guard, tag_barriers
@@ -22,6 +25,8 @@ from itmam.agents.orchestrator import run_agents
 from itmam.agents.router import rank
 from itmam.agents.verifier import verify_closure
 from itmam.sandbox import DIRECTORY, Provider, Sandbox, new_sandbox
+
+DOCS = Path(__file__).resolve().parents[3] / "docs"
 
 
 @dataclass
@@ -482,6 +487,23 @@ def orchestrate(setup: Callable[[Sandbox, dict[str, str]], str], key: str) -> Ca
     return run
 
 
+def ai_off(run: Callable[[], object]) -> Callable[[], object]:
+    """Run one case with the kill switch on, so that it means the same in a live benchmark."""
+
+    def switched_off() -> object:
+        before = os.environ.get("ITMAM_AI")
+        os.environ["ITMAM_AI"] = "off"
+        try:
+            return run()
+        finally:
+            if before is None:
+                del os.environ["ITMAM_AI"]
+            else:
+                os.environ["ITMAM_AI"] = before
+
+    return switched_off
+
+
 def _no_insurance(box: Sandbox, who: dict[str, str]) -> str:
     box.profiles[who["Omar"]].insurance = ""
     return who["Omar"]
@@ -536,7 +558,7 @@ ORCHESTRATOR = [
     Case(
         "orchestrator",
         "rules-only mode names no model",
-        orchestrate(_mariam(0), "model"),
+        ai_off(orchestrate(_mariam(0), "model")),
         "none (rules only)",
     ),
 ]
@@ -570,11 +592,23 @@ def run(cases: list[Case]) -> tuple[list[tuple[Case, object, bool]], str]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    argv = sys.argv[1:] if argv is None else argv
-    if "--live" not in argv:
+    live = "--live" in (sys.argv[1:] if argv is None else argv)
+    if not live:
         os.environ.pop("GEMINI_API_KEY", None)
-    mode = "Gemini with rules fallback" if os.environ.get("GEMINI_API_KEY") else "rules only"
+    elif model_name() is None:
+        print("A live benchmark needs GEMINI_API_KEY, and ITMAM_AI must not be off.")
+        return 2
     results, table = run(ALL)
+    mode, target = "rules only", "bench"
+    if live:
+        ai = HEALTH.report()
+        calls = f"Gemini answered {ai['answered']} of {ai['asked']} calls"
+        if not ai["answered"]:
+            print(f"{calls} ({ai['reason']}). This ran on rules, so no live report was written.")
+            return 2
+        mode, target = f"live, {ai['model']}. {calls}", "bench-live"
+        if ai["answered"] < ai["asked"]:
+            mode += "; the rules stood in for the rest"
     detail = ["| Agent | Case | Expected | Got | Pass |", "| --- | --- | --- | --- | --- |"]
     for case, got, ok in results:
         flag = " (safety)" if case.safety else ""
@@ -585,10 +619,10 @@ def main(argv: list[str] | None = None) -> int:
     report = (
         "# Agent benchmark\n\n"
         f"Mode: {mode}. Every case builds a real engine state in a fresh synthetic sandbox.\n"
-        "Regenerate with `make bench`.\n\n"
+        f"Regenerate with `make {target}`.\n\n"
         f"{table}\n\n## Every case\n\n" + "\n".join(detail) + "\n"
     )
-    out = Path(__file__).resolve().parents[3] / "docs" / "agent-benchmark.md"
+    out = DOCS / ("agent-benchmark-live.md" if live else "agent-benchmark.md")
     out.write_text(report, encoding="utf-8")
     print(table)
     print(f"\nWritten to {out}")
