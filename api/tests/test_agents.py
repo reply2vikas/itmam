@@ -54,9 +54,9 @@ def test_kill_switch_turns_the_model_off() -> None:
     mp = pytest.MonkeyPatch()
     mp.setenv("GEMINI_API_KEY", "test-key")
     mp.setenv("ITMAM_AI", "off")
-    from itmam.agents.base import gemini, model_name
+    from itmam.agents.base import Answer, gemini, model_name
 
-    assert gemini("hello") is None and model_name() is None
+    assert gemini("hello") == Answer() and model_name() is None
     mp.undo()
 
 

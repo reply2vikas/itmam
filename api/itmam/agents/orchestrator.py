@@ -68,6 +68,7 @@ def run_agents(box: Sandbox, case_id: str) -> dict[str, Any]:
                 "agent": p.agent,
                 "source": p.source,
                 "summary": p.summary,
+                "notes": p.details.get("notes", []),
                 "applied": False,
             }
         )

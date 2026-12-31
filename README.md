@@ -37,7 +37,7 @@ Working prototype, submitted on 20 November 2026.
 
 ## Try it
 
-Open the live demo at **https://itmam-85431195414.europe-west3.run.app** (synthetic data; AI assistance by Gemini 2.5 Flash-Lite, with a rules-only fallback), or run it on your own computer with `make run` and open `localhost:8080` in your browser (this address works only on the computer running it). Each
+Open the live demo at **https://itmam-85431195414.europe-west3.run.app** (synthetic data; AI assistance by Gemini 3.5 Flash-Lite, with a rules-only fallback), or run it on your own computer with `make run` and open `localhost:8080` in your browser (this address works only on the computer running it). Each
 visitor gets a private sandbox with five synthetic cases and a demo clock, and the page opens
 with a two-minute tour:
 
@@ -108,19 +108,26 @@ and the case engine still checks all fifteen rules.
 the **AI governance** button shows the controls and the session's AI log. `ITMAM_AI=off` is a
 kill switch that runs every agent on rules only.
 
-**Testing:** 101 automated tests, a 67-case agent benchmark (24 safety-critical cases;
+**Testing:** 134 automated tests, a 67-case agent benchmark (24 safety-critical cases;
 [docs/agent-benchmark.md](docs/agent-benchmark.md)), 10,000 seeded random care journeys with no
 rule broken, and 14 of 14 planted bugs caught. With `GEMINI_API_KEY` set (and optionally
 `GEMINI_MODEL`), the Navigator uses Gemini and falls back to its rules on any failure or
-guardrail breach; `python -m itmam.agents.bench --live` benchmarks that mode.
+guardrail breach; `make bench-live` benchmarks that mode and reports how many calls Gemini answered.
+
+**Is the AI really on?** A fallback is never silent. The reason goes to the server log and appears
+beside the result, and the **AI governance** panel says "AI on" only after Gemini has answered a
+real call. `/api/ai-health` returns 200 when Gemini answers and 503 with the reason when it does
+not; `make check-ai` asks the live demo, and `make deploy` ends with that check.
 
 ## Quick start
 
 ```bash
 make install        # Python 3.11+
 make test           # every test, with a quick random-journey run
-make bench          # the 67-case agent benchmark
-make deploy         # Cloud Run, one instance
+make bench          # the 67-case agent benchmark, on rules only
+make bench-live     # the same cases with Gemini on (needs GEMINI_API_KEY)
+make deploy         # Cloud Run, one instance, then a check that Gemini really answers
+make check-ai       # ask the live demo to make a real Gemini call
 make demo           # a narrated run: one patient reaches closure, one goes silent and escalates
 make proptest       # 600 random care journeys, with statistics on how deep they go
 make check          # validate the pathway files
